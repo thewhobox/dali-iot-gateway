@@ -1,5 +1,9 @@
 #pragma once
 
+#include "ArduinoJson.h"
+#include <mutex>
+#include <vector>
+
 #ifndef IOT_GW_USE_WEBUI
 #include <esp_http_server.h>
 #else
@@ -11,7 +15,6 @@
 
 #include "dali/Master.h"
 #include "dali/Frame.h"
-#include "ArduinoJson.h"
 
 // struct async_resp_arg {
 //     httpd_handle_t hd;
@@ -31,9 +34,12 @@ class IotGateway
     httpd_handle_t server = NULL;
     #endif
     std::vector<Dali::Master *> masters;
+    // sent/resp werden aus drei Tasks benutzt (Websocket, DALI-Monitor, responseTask)
+    std::mutex listLock;
     std::vector<uint32_t> sent;
     std::vector<wait_resp*> resp;
     uint32_t counter;
+    uint32_t lastResponseCheck = 0;
 
     public:
         int fd = -1;
@@ -45,10 +51,14 @@ class IotGateway
         
         void generateInfoMessage();
 
-        static void responseTask(void *pvParameters);
+        // zyklisch aus dem DALI-Loop aufrufen (beantwortet Abfragen per daliAnswer)
+        void process();
 
     private:
         void handleIndex(OpenKNX::Network::WebRequest& req, OpenKNX::Network::WebResponse& res);
+        void handleAddress(OpenKNX::Network::WebRequest& req, OpenKNX::Network::WebResponse& res);
+        void handleSettings(OpenKNX::Network::WebRequest& req, OpenKNX::Network::WebResponse& res);
+        void handleMemory(OpenKNX::Network::WebRequest& req, OpenKNX::Network::WebResponse& res);
         void sendJson(JsonDocument &doc, bool appendTimeSignature = true);
         void sendResponse(uint8_t line, uint8_t status);
         void sendAnswer(uint8_t line, uint8_t status, uint8_t answer);

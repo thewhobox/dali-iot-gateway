@@ -1,0 +1,139 @@
+.dali-memory .status {
+    margin-bottom: 15px;
+    font-weight: bold;
+}
+
+/* Gerät/Bank links, Speichertabelle rechts; auf schmalen Bildschirmen untereinander */
+.dali-memory .memoryLayout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: flex-start;
+}
+.dali-memory .memorySide {
+    flex: 0 0 280px;
+}
+
+.dali-memory fieldset {
+    border: 1px solid #ddd;
+    padding: 12px 16px;
+    margin: 0 0 20px 0;
+}
+.dali-memory fieldset legend {
+    font-weight: bold;
+    padding: 0 6px;
+}
+.dali-memory fieldset label {
+    display: block;
+    padding: 4px 0;
+}
+.dali-memory [hidden] {
+    display: none !important;
+}
+.dali-memory select {
+    padding: 4px;
+    margin-left: 6px;
+}
+
+/* gleicher Stil wie #clearButton im Monitor */
+.dali-memory fieldset button {
+    padding: 10px;
+    background-color: #f44336;
+    color: white;
+    border: none;
+    cursor: pointer;
+    margin-top: 10px;
+    width: 100%;
+}
+.dali-memory fieldset button:hover {
+    background-color: #d32f2f;
+}
+.dali-memory fieldset button:disabled {
+    background-color: #b4b4b4;
+    cursor: default;
+}
+.dali-memory #bankRow {
+    margin-top: 10px;
+    padding-top: 6px;
+    border-top: 1px solid #eee;
+}
+.dali-memory .ctrlButtons {
+    display: flex;
+    gap: 6px;
+}
+.dali-memory .ctrlButtons button {
+    flex: 1 1 0;
+}
+
+.dali-memory #memoryResult {
+    margin-top: 10px;
+    font-size: 13px;
+}
+.dali-memory #memoryResult:empty {
+    display: none;
+}
+
+/* Infos zur Bank */
+.dali-memory #bankInfo table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+}
+.dali-memory #bankInfo td {
+    padding: 3px 0;
+    vertical-align: top;
+}
+.dali-memory #bankInfo td:first-child {
+    color: #666;
+    padding-right: 10px;
+    white-space: nowrap;
+}
+.dali-memory #bankInfo td:last-child {
+    font-family: monospace;
+    word-break: break-all;
+}
+
+/* Speichertabelle */
+.dali-memory #memoryTable {
+    flex: 1 1 400px;
+    max-width: 700px;
+    border-collapse: collapse;
+    margin-top: 8px;
+}
+.dali-memory #memoryTable,
+.dali-memory #memoryTable th,
+.dali-memory #memoryTable td {
+    border: 1px solid #ddd;
+}
+.dali-memory #memoryTable th,
+.dali-memory #memoryTable td {
+    padding: 4px 10px;
+    text-align: left;
+}
+.dali-memory #memoryTable th {
+    background-color: #f2f2f2;
+}
+.dali-memory #memoryTable td:first-child,
+.dali-memory #memoryTable .hexVal {
+    font-family: monospace;
+}
+.dali-memory #memoryTable tr:hover {
+    background-color: #f9f9f9;
+}
+.dali-memory #memoryTable .hexVal {
+    width: 36px;
+    padding: 3px;
+    text-transform: uppercase;
+}
+.dali-memory #memoryTable .hexVal[readonly] {
+    background: #f2f2f2;
+    border: 1px solid #ddd;
+}
+.dali-memory #memoryTable tr.changed,
+.dali-memory #memoryTable tr.changed:hover {
+    background-color: #fff3cd;
+}
+.dali-memory #memoryTable tr.invalid .hexVal {
+    border-color: #f44336;
+    outline: 1px solid #f44336;
+}

@@ -16,7 +16,10 @@ const commandMap = {
     6: "RECALL MIN",
     7: "STEP DOWN AND OFF",
     8: "ON AND STEP UP",
+    9: "ENABLE DAPC SEQUENCE",
     10: "GO TO LAST", // DALI-2
+    11: "CONTINUOUS UP", // DALI-2
+    12: "CONTINUOUS DOWN", // DALI-2
     16: "GO TO SCENE 0",
     17: "GO TO SCENE 1", 
     18: "GO TO SCENE 2", 
@@ -94,7 +97,7 @@ const commandMap = {
     109: "ADD TO GROUP 13",
     110: "ADD TO GROUP 14",
     111: "ADD TO GROUP 15",
-    112: "REMOVE FROM GROUP",
+    // 112-127 REMOVE FROM GROUP 0-15: siehe Schleife unten
     128: "DTR AS SHORT",
     129: "ENABLE WRITE MEMORY",
     144: "QUERY STATUS",
@@ -123,7 +126,7 @@ const commandMap = {
     167: "QUERY NEXT DEVTYPE",
     168: "QUERY EXT FADE TIME",
     169: "QUERY CTRL GEAR FAIL", // DALI-2
-    176: "QUERY SCENE_LEVEL",
+    // 176-191 QUERY SCENE LEVEL 0-15: siehe Schleife unten
     192: "QUERY GROUPS 0-7",
     193: "QUERY GROUPS 8-15",
     194: "QUERY ADDRH",
@@ -133,6 +136,12 @@ const commandMap = {
     255: "QUERY EXTENDED VERSION NUMBER"
 };
 
+// Befehlsbereiche mit Gruppen-/Szenennummer im Befehl
+for (let i = 0; i < 16; i++) {
+    commandMap[112 + i] = "REMOVE FROM GROUP " + i;
+    commandMap[176 + i] = "QUERY SCENE LEVEL " + i;
+}
+
 const specialMap = {
     0: "TERMINATE",
     1: "SET DTR",
@@ -140,6 +149,7 @@ const specialMap = {
     3: "RANDOMISE",
     4: "COMPARE",
     5: "WITHDRAW",
+    6: "PING", // DALI-2
     8: "SEARCHADDRH",
     9: "SEARCHADDRM",
     10: "SEARCHADDRL",
@@ -153,12 +163,13 @@ const extendedMap = {
     0: "ENABLE DEVICE TYPE",
     1: "SET DTR1",
     2: "SET DTR2",
-    3: "WRITE MEMORY LOCATION"
+    3: "WRITE MEMORY LOCATION",
+    4: "WRITE MEMORY LOCATION - NO REPLY" // DALI-2
 };
 
 const extendedCmdMap = {
     8: {
-        224: "SET TEMPORARY X-COORTINATE",
+        224: "SET TEMPORARY X-COORDINATE",
         225: "SET TEMPORARY Y-COORDINATE",
         226: "ACTIVATE",
         227: "X-COORDINATE STEP UP",
@@ -197,7 +208,7 @@ function arcToPercent(arc)
     return perc;
 }
 
-function connectWebSocket() {
+function index_connectWebSocket() {
     socket = new WebSocket("ws://" + window.location.hostname + "/");
 
     socket.onopen = function() {
@@ -215,7 +226,7 @@ function connectWebSocket() {
         console.log("Verbindung verloren, versuche erneut...");
         document.getElementById("status").textContent = "Getrennt - Wiederverbindung...";
         let timeout = Math.min(5000 * Math.pow(2, reconnectAttempts), 60000);
-        setTimeout(connectWebSocket, timeout);
+        setTimeout(index_connectWebSocket, timeout);
         reconnectAttempts++;
     };
 
@@ -355,12 +366,14 @@ function parse16bit(frame)
     if(lastExtended >= 0)
     {
         response.address = "Extended";
-        if(extendedCmdMap[lastExtended][secondByte] != undefined)
+        // Nur für DT8 gibt es eine Tabelle, andere Gerätetypen dürfen hier nicht werfen
+        const dtMap = extendedCmdMap[lastExtended];
+        if(dtMap && dtMap[secondByte] != undefined)
         {
-            response.commandDescription = extendedCmdMap[lastExtended][secondByte];
+            response.commandDescription = dtMap[secondByte];
         }
         else
-            response.commandDescription = "Unknown DT" + lastExtended;
+            response.commandDescription = "Unknown DT" + lastExtended + " (" + secondByte + ")";
 
         lastExtended = -1;
         return response;
@@ -435,6 +448,10 @@ function parse16bit(frame)
                 case 0: // ENABLE DEVICE TYPE
                     response.commandDescription += " (" + secondByte + ")";
                     lastExtended = secondByte;
+                    break;
+                case 1: // SET DTR1
+                case 2: // SET DTR2
+                    response.commandDescription += " (" + secondByte.toString(16).padStart(2, '0').toUpperCase() + ")";
                     break;
             }
         }
@@ -601,4 +618,5 @@ function filterLogs() {
     }
 }
 
-connectWebSocket();
+if (window.location.pathname == "/dali")
+    index_connectWebSocket();

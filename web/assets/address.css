@@ -1,0 +1,162 @@
+
+.dali-address .status {
+    margin-bottom: 15px;
+    font-weight: bold;
+}
+
+.dali-address #scanOptions {
+    border: 1px solid #ddd;
+    padding: 12px 16px;
+    margin: 0 0 20px 0;
+    max-width: 400px;
+}
+.dali-address #scanOptions legend {
+    font-weight: bold;
+    padding: 0 6px;
+}
+.dali-address #scanOptions label {
+    display: inline-block;
+    padding: 4px 0;
+    cursor: pointer;
+}
+.dali-address #scanOptions input[type=checkbox] {
+    margin-right: 6px;
+}
+.dali-address #scanOptions label:has(input:disabled) {
+    color: #999;
+    cursor: default;
+}
+.dali-address #lineRow {
+    margin-bottom: 6px;
+}
+.dali-address #optLine {
+    padding: 4px;
+    margin-left: 6px;
+}
+
+/* gleicher Stil wie #clearButton im Monitor */
+.dali-address #scanButton,
+.dali-address #infoButton {
+    padding: 10px;
+    background-color: #f44336;
+    color: white;
+    border: none;
+    cursor: pointer;
+    margin-top: 15px;
+}
+.dali-address #infoButton,
+.dali-address #locateStopButton {
+    margin-top: 8px;
+}
+.dali-address #locateStopButton {
+    padding: 10px;
+    background-color: #f44336;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+.dali-address #locateStopButton:hover {
+    background-color: #d32f2f;
+}
+.dali-address #locateStopButton:disabled {
+    background-color: #b4b4b4;
+    cursor: default;
+}
+
+/* Zeile des gerade blinkenden EVGs */
+.dali-address #deviceTable tr.locating {
+    background-color: #fff3cd;
+}
+.dali-address #deviceTable tr.locating .actionBtn.locate {
+    background: #ffc107;
+    border-color: #e0a800;
+}
+.dali-address #scanButton:hover,
+.dali-address #infoButton:hover {
+    background-color: #d32f2f;
+}
+.dali-address #scanButton:disabled,
+.dali-address #infoButton:disabled {
+    background-color: #b4b4b4;
+    cursor: default;
+}
+
+.dali-address #deviceTable {
+    width: 100%;
+    max-width: 400px;
+    border-collapse: collapse;
+}
+.dali-address #deviceTable,
+.dali-address #deviceTable th,
+.dali-address #deviceTable td {
+    border: 1px solid #ddd;
+}
+.dali-address #deviceTable th,
+.dali-address #deviceTable td {
+    padding: 8px 12px;
+    text-align: left;
+}
+.dali-address #deviceTable th {
+    background-color: #f2f2f2;
+}
+.dali-address #deviceTable td:first-child {
+    font-family: monospace;
+}
+.dali-address #deviceTable td.actions {
+    white-space: nowrap;
+}
+.dali-address .actionBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    margin-right: 4px;
+    background: #f2f2f2;
+    color: #333;
+    border: 1px solid #ccc;
+    cursor: pointer;
+}
+.dali-address .actionBtn:hover {
+    background: #e0e0e0;
+}
+.dali-address .actionBtn.delete:hover {
+    background: #f44336;
+    border-color: #d32f2f;
+    color: white;
+}
+.dali-address .actionBtn:disabled {
+    color: #aaa;
+    background: #f2f2f2;
+    cursor: default;
+}
+.dali-address #deviceTable tr:hover {
+    background-color: #f9f9f9;
+}
+
+/* Einstellungen links, Geräteliste rechts; auf schmalen Bildschirmen untereinander */
+.dali-address .scanLayout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: flex-start;
+}
+.dali-address .scanLayout #scanOptions {
+    flex: 0 0 auto;
+    margin: 0;
+}
+.dali-address .scanLayout #deviceTable {
+    flex: 1 1 300px;
+    width: auto;
+    max-width: 700px;
+    margin-top: 8px; /* auf Höhe des Fieldset-Rahmens */
+}
+
+.dali-address #scanResult {
+    margin-top: 10px;
+    font-size: 13px;
+}
+.dali-address #scanResult:empty {
+    display: none;
+}

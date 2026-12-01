@@ -1,0 +1,78 @@
+/* body {
+    font-family: Arial, sans-serif;
+    margin: 20px;
+    background-color: #f4f4f4;
+} */
+
+.dali-index {
+    max-width: 100% !important;
+}
+
+.dali-index  #logTable {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+.dali-index #logTable, .dali-index #logTable th, .dali-index #logTable td {
+    border: 1px solid #ddd;
+}
+.dali-index #logTable th, .dali-index #logTable td {
+    padding: 8px 12px;
+    text-align: left;
+}
+.dali-index #logTable th {
+    background-color: #f2f2f2;
+    width: 1%;
+}
+.dali-index #logTable tr:hover {
+    background-color: #f9f9f9;
+}
+.dali-index #logTable .error { background-color: #ffcccc; }
+.dali-index #logTable .special { background-color: #a1cfff; }
+.dali-index #logTable .unknown { background-color: #b4b4b4; }
+.dali-index #logTable .extended { background-color: #ffbc85; }
+.dali-index #logTable .command { background-color: #cce5ff; }
+.dali-index #logTable .response { background-color: #d4edda; }
+.dali-index #search {
+    margin-bottom: 15px;
+    padding: 8px;
+    font-size: 14px;
+    width: 100%;
+    max-width: 400px;
+}
+.dali-index .status {
+    margin-bottom: 15px;
+    font-weight: bold;
+}
+.dali-index #clearButton {
+    padding: 10px;
+    background-color: #f44336;
+    color: white;
+    border: none;
+    cursor: pointer;
+    margin-top: 15px;
+}
+.dali-index #clearButton:hover {
+    background-color: #d32f2f;
+}
+
+@media (max-width: 700px) {
+    .dali-index #logTable th:nth-child(1),
+    .dali-index #logTable td:nth-child(1),
+    .dali-index #logTable th:nth-child(6),
+    .dali-index #logTable td:nth-child(6),
+    .dali-index #logTable th:nth-child(7),
+    .dali-index #logTable td:nth-child(7) {
+        display: none;
+    }
+}
+
+@media (max-width: 500px) {
+    .dali-index #logTable th:nth-child(2),
+    .dali-index #logTable td:nth-child(2),
+    .dali-index #logTable th:nth-child(3),
+    .dali-index #logTable td:nth-child(3) {
+        display: none;
+    }
+}

@@ -1,0 +1,167 @@
+.dali-settings .status {
+    margin-bottom: 15px;
+    font-weight: bold;
+}
+
+/* Ziel/Steuern links, Parametertabelle rechts; auf schmalen Bildschirmen untereinander */
+.dali-settings .settingsLayout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: flex-start;
+}
+.dali-settings .settingsSide {
+    flex: 0 0 280px;
+}
+
+.dali-settings fieldset {
+    border: 1px solid #ddd;
+    padding: 12px 16px;
+    margin: 0 0 20px 0;
+}
+.dali-settings fieldset legend {
+    font-weight: bold;
+    padding: 0 6px;
+}
+.dali-settings fieldset > label,
+.dali-settings #lineRow label {
+    display: block;
+    padding: 4px 0;
+}
+.dali-settings fieldset > label[hidden] {
+    display: none;
+}
+.dali-settings select,
+.dali-settings input[type=number] {
+    padding: 4px;
+    margin-left: 6px;
+}
+
+/* gleicher Stil wie #clearButton im Monitor */
+.dali-settings fieldset button {
+    padding: 10px;
+    background-color: #f44336;
+    color: white;
+    border: none;
+    cursor: pointer;
+    margin-top: 10px;
+}
+.dali-settings fieldset button:hover {
+    background-color: #d32f2f;
+}
+.dali-settings fieldset button:disabled {
+    background-color: #b4b4b4;
+    cursor: default;
+}
+.dali-settings fieldset button[hidden] {
+    display: none;
+}
+
+.dali-settings .ctrlButtons {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.dali-settings .ctrlButtons button {
+    flex: 1 1 0;
+    margin-top: 0;
+}
+.dali-settings #settingsTarget .ctrlButtons {
+    margin-top: 10px;
+}
+.dali-settings .ctrlRow {
+    margin-top: 10px;
+}
+.dali-settings .ctrlRow[hidden] {
+    display: none;
+}
+.dali-settings .ctrlRow input[type=number],
+.dali-settings .ctrlRow select {
+    width: 90px;
+    margin-left: 0;
+}
+.dali-settings .ctrlRow button {
+    margin-top: 0;
+    padding: 6px 10px;
+}
+
+.dali-settings #settingsResult {
+    margin-top: 10px;
+    font-size: 13px;
+}
+.dali-settings #settingsResult:empty {
+    display: none;
+}
+
+/* Parametertabelle */
+.dali-settings #settingsTable {
+    flex: 1 1 400px;
+    max-width: 700px;
+    border-collapse: collapse;
+    margin-top: 8px;
+}
+.dali-settings #settingsTable,
+.dali-settings #settingsTable th,
+.dali-settings #settingsTable td {
+    border: 1px solid #ddd;
+}
+.dali-settings #settingsTable th,
+.dali-settings #settingsTable td {
+    padding: 6px 10px;
+    text-align: left;
+}
+.dali-settings #settingsTable th {
+    background-color: #f2f2f2;
+}
+.dali-settings #settingsTable td:first-child {
+    white-space: nowrap;
+}
+.dali-settings #settingsTable tr:hover {
+    background-color: #f9f9f9;
+}
+.dali-settings #settingsTable input[type=number] {
+    width: 80px;
+    margin-left: 0;
+}
+.dali-settings #settingsTable input:disabled {
+    background: #f2f2f2;
+}
+.dali-settings #settingsTable .mask {
+    margin-right: 8px;
+}
+
+.dali-settings .groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+}
+.dali-settings .groups label {
+    white-space: nowrap;
+}
+
+.dali-settings td.actions {
+    width: 1%;
+    white-space: nowrap;
+}
+.dali-settings .sendBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    background: #f2f2f2;
+    color: #333;
+    border: 1px solid #ccc;
+    cursor: pointer;
+}
+.dali-settings .sendBtn:hover {
+    background: #f44336;
+    border-color: #d32f2f;
+    color: white;
+}
+.dali-settings .sendBtn:disabled {
+    color: #aaa;
+    background: #f2f2f2;
+    cursor: default;
+}

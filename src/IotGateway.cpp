@@ -1,8 +1,12 @@
 #include "IotGateway.h"
 
-#include "file_index_html.h"
-#include "file_index_js.h"
-#include "file_index_css.h"
+#ifndef IOT_GW_USE_WEBUI
+    #include "file_index_html.h"
+    #include "file_index_js.h"
+    #include "file_index_css.h"
+#else
+    #include "webassets.h"
+#endif
 
 #ifndef IOT_GW_USE_WEBUI
 static esp_err_t web_handler(httpd_req_t *req);
@@ -15,7 +19,7 @@ void IotGateway::handleIndex(OpenKNX::Network::WebRequest& req, OpenKNX::Network
     std::string html;
     html.reserve(2048);
 
-    html += "<div class='container'>"
+    html += "<div class='container dali-index'>"
     "<h1>Dali Bus Monitor</h1>"
     "<div class=\"status\" id=\"status\">Verbindung wird hergestellt...</div>"
     "<input type=\"text\" id=\"search\" placeholder=\"Suchen...\" onkeyup=\"filterLogs()\">"
@@ -39,6 +43,146 @@ void IotGateway::handleIndex(OpenKNX::Network::WebRequest& req, OpenKNX::Network
     
     res.setLayout(true);
     res.setActiveMenu("/dali");
+    res.send(html.c_str());
+}
+
+void IotGateway::handleAddress(OpenKNX::Network::WebRequest& req, OpenKNX::Network::WebResponse& res)
+{
+    std::string html;
+    html.reserve(2048);
+
+    html += "<div class='container dali-address'>"
+    "<h1>Dali Bus Addressierung</h1>"
+    "<div class=\"status\" id=\"status\">Verbindung wird hergestellt...</div>"
+    "<div class=\"scanLayout\">"
+    "<fieldset id=\"scanOptions\">"
+        "<legend>EVG-Suche</legend>"
+        "<div id=\"lineRow\" hidden><label>DALI <select id=\"optLine\"><option value=\"0\">0</option></select></label></div>"
+        "<label><input type=\"checkbox\" id=\"optOnlyUnaddressed\"> Nur ohne Kurzadresse</label><br>"
+        "<label><input type=\"checkbox\" id=\"optNewRandom\"> Langadresse neu generieren</label><br>"
+        "<label><input type=\"checkbox\" id=\"optDeleteShort\"> Kurzadresse löschen</label><br>"
+        "<label><input type=\"checkbox\" id=\"optAutoAssign\"> Kurzadressen automatisch setzen</label><br>"
+        "<button type=\"button\" id=\"scanButton\">Suche starten</button><br>"
+        "<button type=\"button\" id=\"infoButton\" disabled>Infos auslesen</button><br>"
+        "<button type=\"button\" id=\"locateStopButton\" hidden>Lokalisieren beenden</button>"
+        "<div id=\"scanResult\"></div>"
+    "</fieldset>"
+    "<table id=\"deviceTable\">"
+        "<thead>"
+            "<tr>"
+                "<th>Langadresse</th>"
+                "<th>Kurzadresse</th>"
+                "<th>Status</th>"
+                "<th>Hersteller</th>"
+                "<th>Firmware</th>"
+                "<th>Aktion</th>"
+            "</tr>"
+        "</thead>"
+        "<tbody></tbody>"
+    "</table>"
+    "</div>"
+    "</div>";
+
+    res.setLayout(true);
+    res.setActiveMenu("/dali-addr");
+    res.send(html.c_str());
+}
+
+void IotGateway::handleSettings(OpenKNX::Network::WebRequest& req, OpenKNX::Network::WebResponse& res)
+{
+    // Bewusst knapp: Optionslisten und Parametertabelle baut settings.js auf
+    // (kommt aus dem Flash, das HTML hier dagegen belegt Heap).
+    std::string html;
+    html.reserve(2048);
+
+    html += "<div class='container dali-settings'>"
+    "<h1>Dali Einstellungen</h1>"
+    "<div class=\"status\" id=\"status\">Verbindung wird hergestellt...</div>"
+    "<div class=\"settingsLayout\">"
+    "<div class=\"settingsSide\">"
+    "<fieldset id=\"settingsTarget\">"
+        "<legend>Ziel</legend>"
+        "<div id=\"lineRow\" hidden><label>DALI <select id=\"optLine\"><option value=\"0\">Linie 0</option></select></label></div>"
+        "<label>Ziel <select id=\"targetType\">"
+            "<option value=\"bc\">Broadcast</option>"
+            "<option value=\"group\">Gruppe</option>"
+            "<option value=\"single\">Einzel-EVG</option>"
+        "</select></label>"
+        "<label id=\"targetGroupRow\" hidden>Gruppe <select id=\"targetGroup\"></select></label>"
+        "<label id=\"targetAddrRow\" hidden>Kurzadresse <select id=\"targetAddr\"></select></label>"
+        "<div class=\"ctrlButtons\">"
+            "<button type=\"button\" id=\"readButton\" hidden>Auslesen</button>"
+            "<button type=\"button\" id=\"writeButton\">Schreiben</button>"
+        "</div>"
+        "<div id=\"settingsResult\"></div>"
+    "</fieldset>"
+    "<fieldset id=\"settingsControl\">"
+        "<legend>Steuern</legend>"
+        "<div class=\"ctrlButtons\">"
+            "<button type=\"button\" data-cmd=\"on\">Ein</button>"
+            "<button type=\"button\" data-cmd=\"off\">Aus</button>"
+            "<button type=\"button\" data-cmd=\"min\">Min</button>"
+            "<button type=\"button\" data-cmd=\"max\">Max</button>"
+        "</div>"
+        "<div class=\"ctrlRow\"><input type=\"number\" id=\"ctrlPercent\" min=\"0\" max=\"100\" step=\"0.1\"> % "
+            "<button type=\"button\" data-cmd=\"percent\">Setzen</button></div>"
+        "<div class=\"ctrlRow\"><select id=\"ctrlScene\"></select> "
+            "<button type=\"button\" data-cmd=\"scene\">Aufrufen</button></div>"
+        "<div class=\"ctrlRow\" id=\"ctrlTcRow\" hidden><input type=\"number\" id=\"ctrlTc\" min=\"1000\" max=\"20000\" step=\"50\"> K "
+            "<button type=\"button\" data-cmd=\"tc\">Setzen</button></div>"
+        "<div class=\"ctrlRow\" id=\"ctrlRgbRow\" hidden><input type=\"color\" id=\"ctrlRgb\" value=\"#ffffff\"> "
+            "<button type=\"button\" data-cmd=\"rgb\">Setzen</button></div>"
+    "</fieldset>"
+    "</div>"
+    "<table id=\"settingsTable\">"
+        "<thead><tr><th>Parameter</th><th>Wert</th><th></th></tr></thead>"
+        "<tbody></tbody>"
+    "</table>"
+    "</div>"
+    "</div>";
+
+    res.setLayout(true);
+    res.setActiveMenu("/dali-settings");
+    res.send(html.c_str());
+}
+
+void IotGateway::handleMemory(OpenKNX::Network::WebRequest& req, OpenKNX::Network::WebResponse& res)
+{
+    // Bewusst knapp: Adressliste und Speichertabelle baut memory.js auf
+    std::string html;
+    html.reserve(1536);
+
+    html += "<div class='container dali-memory'>"
+    "<h1>Dali Memory Bank</h1>"
+    "<div class=\"status\" id=\"status\">Verbindung wird hergestellt...</div>"
+    "<div class=\"memoryLayout\">"
+    "<div class=\"memorySide\">"
+    "<fieldset id=\"memoryDevice\">"
+        "<legend>Ger&auml;t</legend>"
+        "<div id=\"lineRow\" hidden><label>DALI <select id=\"optLine\"><option value=\"0\">Linie 0</option></select></label></div>"
+        "<label>Kurzadresse <select id=\"memAddr\"></select></label>"
+        "<button type=\"button\" id=\"connectButton\">Verbinden</button>"
+        "<div id=\"bankRow\" hidden>"
+            "<label>Memory Bank <select id=\"bankSelect\"></select></label>"
+            "<button type=\"button\" id=\"readBankButton\">Memory Bank auslesen</button>"
+            "<div class=\"ctrlButtons\">"
+                "<button type=\"button\" id=\"writeBankButton\" disabled>&Auml;nderungen schreiben</button>"
+                "<button type=\"button\" id=\"resetBankButton\" disabled>Verwerfen</button>"
+            "</div>"
+        "</div>"
+        "<div id=\"memoryResult\"></div>"
+    "</fieldset>"
+    "<fieldset id=\"bankInfo\" hidden><legend>Infos</legend><table><tbody></tbody></table></fieldset>"
+    "</div>"
+    "<table id=\"memoryTable\" hidden>"
+        "<thead><tr><th>Adresse</th><th>Hex</th><th>Dez</th><th>ASCII</th><th>Bedeutung</th></tr></thead>"
+        "<tbody></tbody>"
+    "</table>"
+    "</div>"
+    "</div>";
+
+    res.setLayout(true);
+    res.setActiveMenu("/dali-memory");
     res.send(html.c_str());
 }
 
@@ -69,13 +213,37 @@ void IotGateway::setup()
         printf("Failed to start the server\n");
     }
     #else
-    openknxNetwork.webserver.addMenuItem("Dali Monitor", "/dali");
-    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali", [this](OpenKNX::Network::WebRequest& req, OpenKNX::Network::WebResponse& res) { handleIndex(req, res); });
+    openknxNetwork.webserver.addMenuItem("Dali Monitor", "/dali-mon");
+    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali-mon", [this](OpenKNX::Network::WebRequest& req, OpenKNX::Network::WebResponse& res) { handleIndex(req, res); });
 
-    openknxNetwork.webserver.addStylesheet("/dali.css");
-    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali.css", openknxNetwork.webserver.Static("text/css", file_index_css, file_index_css_len));
-    openknxNetwork.webserver.addJavaScript("/dali.js");
-    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali.js", openknxNetwork.webserver.Static("application/javascript", file_index_js, file_index_js_len));
+    openknxNetwork.webserver.addMenuItem("Dali Adressierung", "/dali-addr");
+    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali-addr", [this](OpenKNX::Network::WebRequest& req, OpenKNX::Network::WebResponse& res) { handleAddress(req, res); });
+
+    openknxNetwork.webserver.addMenuItem("Dali Einstellungen", "/dali-settings");
+    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali-settings", [this](OpenKNX::Network::WebRequest& req, OpenKNX::Network::WebResponse& res) { handleSettings(req, res); });
+
+    openknxNetwork.webserver.addMenuItem("Dali Memory Bank", "/dali-memory");
+    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali-memory", [this](OpenKNX::Network::WebRequest& req, OpenKNX::Network::WebResponse& res) { handleMemory(req, res); });
+
+    openknxNetwork.webserver.addStylesheet("/dali-mon.css");
+    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali-mon.css", OpenKNX::Network::Webserver::Asset(WebAssets::monitor_css_mime, WebAssets::monitor_css_gz, sizeof(WebAssets::monitor_css_gz)));
+    openknxNetwork.webserver.addJavaScript("/dali-mon.js");
+    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali-mon.js", OpenKNX::Network::Webserver::Asset(WebAssets::monitor_js_mime, WebAssets::monitor_js_gz, sizeof(WebAssets::monitor_js_gz)));
+    
+    openknxNetwork.webserver.addStylesheet("/dali-addr.css");
+    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali-addr.css", OpenKNX::Network::Webserver::Asset(WebAssets::address_css_mime, WebAssets::address_css_gz, sizeof(WebAssets::address_css_gz)));
+    openknxNetwork.webserver.addJavaScript("/dali-addr.js");
+    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali-addr.js", OpenKNX::Network::Webserver::Asset(WebAssets::address_js_mime, WebAssets::address_js_gz, sizeof(WebAssets::address_js_gz)));
+
+    openknxNetwork.webserver.addStylesheet("/dali-settings.css");
+    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali-settings.css", OpenKNX::Network::Webserver::Asset(WebAssets::settings_css_mime, WebAssets::settings_css_gz, sizeof(WebAssets::settings_css_gz)));
+    openknxNetwork.webserver.addJavaScript("/dali-settings.js");
+    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali-settings.js", OpenKNX::Network::Webserver::Asset(WebAssets::settings_js_mime, WebAssets::settings_js_gz, sizeof(WebAssets::settings_js_gz)));
+
+    openknxNetwork.webserver.addStylesheet("/dali-memory.css");
+    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali-memory.css", OpenKNX::Network::Webserver::Asset(WebAssets::memory_css_mime, WebAssets::memory_css_gz, sizeof(WebAssets::memory_css_gz)));
+    openknxNetwork.webserver.addJavaScript("/dali-memory.js");
+    openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali-memory.js", OpenKNX::Network::Webserver::Asset(WebAssets::memory_js_mime, WebAssets::memory_js_gz, sizeof(WebAssets::memory_js_gz)));
 
     openknxNetwork.webserver.addSocket("/",
         [this](int clientId, OpenKNX::Network::WebSocketFrame* f) {
@@ -104,39 +272,49 @@ void IotGateway::setup()
     // openknxNetwork.webserver.addStaticFile("/dali.js", "application/javascript", file_index_js, file_index_js_len);
     #endif
 
-    xTaskCreate(responseTask, "IotGateway Response", 8192, this, 0, NULL);
 }
 
-void IotGateway::responseTask(void *arg)
+// Wird zyklisch aus dem DALI-Loop-Task aufgerufen. Früher eine eigene Task mit
+// 8 KB Stack, von dem nur ~1,8 KB genutzt wurden - bei ~13 KB freiem Heap zu teuer.
+void IotGateway::process()
 {
-    IotGateway *gw = (IotGateway *)arg;
-    
-    while (true)
+    // Wie zuvor in der Task: höchstens alle 10 ms nachsehen
+    if(millis() - lastResponseCheck < 10)
+        return;
+    lastResponseCheck = millis();
+
+    wait_resp *wresp = nullptr;
     {
-        vTaskDelay(10 / portTICK_PERIOD_MS);
-        if(gw->resp.size() > 0)
-        {
-            wait_resp *wresp = gw->resp.front();
-            Dali::Response resp = gw->masters[wresp->line]->getResponse(wresp->ref);
-
-            if(resp.state == Dali::ResponseState::WAITING || resp.state == Dali::ResponseState::SENT)
-            {
-                continue;
-            }
-
-            if(resp.state == Dali::ResponseState::RECEIVED)
-            {
-                gw->sendAnswer(wresp->line, 8, resp.frame.data & 0xFF);
-            }
-            else if(resp.state == Dali::ResponseState::NO_ANSWER)
-            {
-                gw->sendAnswer(wresp->line, 0, 0);
-            }
-
-            gw->resp.erase(gw->resp.begin());
-            delete wresp;
-        }
+        std::lock_guard<std::mutex> guard(listLock);
+        if(resp.size() > 0)
+            wresp = resp.front();
     }
+    if(wresp == nullptr)
+        return;
+
+    Dali::Response r = masters[wresp->line]->getResponse(wresp->ref);
+
+    if(r.state == Dali::ResponseState::WAITING || r.state == Dali::ResponseState::SENT)
+        return;
+
+    if(r.state == Dali::ResponseState::RECEIVED)
+    {
+        // Mehrere Antworten gleichzeitig (z.B. COMPARE) ergeben einen Framing Error
+        if(r.frame.flags & DALI_FRAME_ERROR)
+            sendAnswer(wresp->line, 63, 0);
+        else
+            sendAnswer(wresp->line, 8, r.frame.data & 0xFF);
+    }
+    else if(r.state == Dali::ResponseState::NO_ANSWER)
+    {
+        sendAnswer(wresp->line, 0, 0);
+    }
+
+    {
+        std::lock_guard<std::mutex> guard(listLock);
+        resp.erase(resp.begin());
+    }
+    delete wresp;
 }
 
 // #ifdef IOT_GW_USE_WEBUI
@@ -330,7 +508,8 @@ void IotGateway::handleData(int clientId, OpenKNX::Network::WebSocketFrame* f)
 {
     
     JsonDocument doc;
-    DeserializationError error = deserializeJson(doc, f->data);
+    // Payload ist nicht nullterminiert -> Länge explizit übergeben
+    DeserializationError error = deserializeJson(doc, (const char*)f->data, (size_t)f->length);
     if (error)
     {
         Serial.print(F("deserializeJson() failed: "));
@@ -367,11 +546,20 @@ void IotGateway::handleData(int clientId, OpenKNX::Network::WebSocketFrame* f)
     }
 
     bool waitForAnswer = doc["data"]["mode"]["waitForAnswer"];
+    bool sendTwice = doc["data"]["mode"]["sendTwice"];
+
+    // Hinweis: listLock nicht um sendRaw() halten. receivedMonitor() läuft unter dem
+    // Master-Lock und nimmt dann listLock -> umgekehrte Reihenfolge wäre ein Deadlock.
+    // Das Echo kommt frühestens nach einer Frame-Dauer (>10 ms), also nach dem push_back.
     uint32_t ref = masters[line]->sendRaw(frame, waitForAnswer);
-    sent.push_back(ref);
-    if(doc["data"]["mode"]["sendTwice"])
+    {
+        std::lock_guard<std::mutex> guard(listLock);
+        sent.push_back(ref);
+    }
+    if(sendTwice)
     {
         ref = masters[line]->sendRaw(frame, waitForAnswer);
+        std::lock_guard<std::mutex> guard(listLock);
         sent.push_back(ref);
     }
 
@@ -381,6 +569,7 @@ void IotGateway::handleData(int clientId, OpenKNX::Network::WebSocketFrame* f)
         wait_resp *wresp = new wait_resp();
         wresp->line = line;
         wresp->ref = ref;
+        std::lock_guard<std::mutex> guard(listLock);
         resp.push_back(wresp);
     }
 }
@@ -389,22 +578,29 @@ void IotGateway::receivedMonitor(uint8_t line, Dali::Frame frame)
 {
     if(frame.flags & DALI_FRAME_ECHO && frame.flags & DALI_FRAME_FORWARD)
     {
-        for(uint32_t &r : sent)
+        bool found = false;
         {
-            if(r == frame.ref)
+            std::lock_guard<std::mutex> guard(listLock);
+            for(size_t i = 0; i < sent.size();)
             {
-                sendResponse(line, 0);
-                for(int i = 0; i < sent.size(); i++)
+                if(!found && sent[i] == frame.ref)
                 {
-                    if(sent[i] == frame.ref)
-                    {
-                        sent.erase(sent.begin() + i);
-                        break;
-                    }
+                    sent.erase(sent.begin() + i);
+                    found = true;
+                    continue;
                 }
-                break;
+                // ref ist ein micros()-Zeitstempel. Frames ohne Echo (z.B. Kollision)
+                // würden sonst für immer in der Liste bleiben.
+                if(micros() - sent[i] > 5000000)
+                {
+                    sent.erase(sent.begin() + i);
+                    continue;
+                }
+                i++;
             }
         }
+        if(found)
+            sendResponse(line, 0);
     }
 
     JsonDocument doc;
