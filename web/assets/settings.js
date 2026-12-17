@@ -82,9 +82,9 @@ async function queryColourValue(selector) {
     return v === 0xFFFF ? null : v; // MASK
 }
 
-// Temporäre Farbtemperatur setzen (noch ohne ACTIVATE)
+// Temporäre Farbtemperatur setzen (noch ohne ACTIVATE), kelvin = null: MASK (0xFFFF)
 async function setTempTc(kelvin) {
-    const mirek = Math.round(1000000 / kelvin);
+    const mirek = kelvin === null ? 0xFFFF : Math.round(1000000 / kelvin);
     await SDALI.dtr0(mirek & 0xFF);
     await SDALI.dtr1((mirek >> 8) & 0xFF);
     await dt8Command(DT8.SET_TEMP_TC);
@@ -114,16 +114,66 @@ let settings_dev = null;
 const LEVELS = [
     { key: "min",     label: "MIN Level",         query: CMD.QUERY_MIN,     set: CMD.SET_MIN },
     { key: "max",     label: "MAX Level",         query: CMD.QUERY_MAX,     set: CMD.SET_MAX },
-    { key: "powerOn", label: "Power On Level",    query: CMD.QUERY_POWERON, set: CMD.SET_POWERON },
-    { key: "sysFail", label: "System Fail Level", query: CMD.QUERY_SYSFAIL, set: CMD.SET_SYSFAIL }
+    { key: "powerOn", label: "Power On Level",    query: CMD.QUERY_POWERON, set: CMD.SET_POWERON, mask: true },
+    { key: "sysFail", label: "System Fail Level", query: CMD.QUERY_SYSFAIL, set: CMD.SET_SYSFAIL, mask: true }
 ];
+
+const MASK = 0xFF;
 
 const ICON_SEND = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>';
 
 const el = id => document.getElementById(id);
 
+const PCT_HINT = "Nur Werte zwischen 0 und 100 erlaubt";
+
 function percentInput(id) {
-    return '<input type="number" class="pct" id="' + id + '" min="0" max="100" step="0.1"> %';
+    return '<input type="number" class="pct" id="' + id + '" min="0" max="100" step="any"> %' +
+           '<span class="pctHint" id="' + id + '_hint" hidden>' + PCT_HINT + '</span>';
+}
+
+// Leer ist erlaubt (Zeile wird bei "Schreiben" übersprungen), gesperrte Felder werden nicht geprüft
+function percentValid(input) {
+    if (input.disabled) return true;
+    if (input.validity.badInput) return false; // z. B. "abc" oder "1,2,3": value ist dann ""
+    const v = input.value.trim();
+    if (v === "") return true;
+    const p = Number(v);
+    return p >= 0 && p <= 100;
+}
+
+// Hinweis rechts neben dem Feld ein-/ausblenden
+function checkPercent(input) {
+    const ok = percentValid(input);
+    input.classList.toggle("invalid", !ok);
+    const hint = el(input.id + "_hint");
+    if (hint) hint.hidden = ok;
+    return ok;
+}
+
+// "aktiv"-Checkbox vor Power On / System Fail Level und Colour: nicht aktiv = Feld gesperrt, MASK senden
+const activeBox = id => '<label class="mask"><input type="checkbox" id="' + id + '_on" checked> aktiv</label> ';
+
+// def: Vorgabewert beim Aktivieren, wenn vorher nichts eingetragen war
+function setActive(id, active, def = "") {
+    const box = el(id + "_on");
+    const val = el(id);
+    if (!active && !val.disabled) {
+        val.dataset.prev = val.value;
+        val.value = "";
+    } else if (active && val.disabled && val.value === "") {
+        val.value = val.dataset.prev || def;
+    }
+    box.checked = active;
+    val.disabled = !active;
+    val.placeholder = active ? "" : "MASK";
+    if (val.classList.contains("pct")) checkPercent(val);
+}
+
+const setLevelActive = (key, active) => setActive("val_" + key, active, 100);
+
+function addActiveListener(id, def) {
+    const box = el(id + "_on");
+    box.addEventListener("change", () => setActive(id, box.checked, def));
 }
 
 // Alle Zeilen der aktuellen Tabelle mit ihrer Sendefunktion, für "Schreiben"
@@ -155,14 +205,21 @@ function renderTable() {
 
     // Gruppen nur bei Einzel-EVG, als eine Zeile
     if (single) {
-        let html = '<div class="groups">';
-        for (let g = 0; g < 16; g++)
-            html += '<label><input type="checkbox" id="grp' + g + '">' + g + '</label>';
-        addRow("Gruppen", html + "</div>", sendGroups);
+        // 2 Zeilen à 8 Gruppen, als Tabelle damit die Checkboxen übereinander stehen
+        let html = '<table class="groups">';
+        for (let r = 0; r < 2; r++) {
+            html += "<tr>";
+            for (let g = r * 8; g < r * 8 + 8; g++)
+                html += '<td><label><input type="checkbox" id="grp' + g + '">' + g + '</label></td>';
+            html += "</tr>";
+        }
+        addRow("Gruppen", html + "</table>", sendGroups);
     }
 
-    for (const p of LEVELS)
-        addRow(p.label, percentInput("val_" + p.key), () => sendLevel(p));
+    for (const p of LEVELS) {
+        addRow(p.label, (p.mask ? activeBox("val_" + p.key) : "") + percentInput("val_" + p.key), () => sendLevel(p));
+        if (p.mask) addActiveListener("val_" + p.key, 100);
+    }
 
     let opts = "";
     for (let n = 0; n <= 15; n++) opts += '<option value="' + n + '">' + fadeTimeLabel(n) + "</option>";
@@ -178,19 +235,18 @@ function renderTable() {
         addRow("Szene " + s,
                '<label class="mask"><input type="checkbox" id="scn' + s + '_on"> aktiv</label> ' + percentInput("scn" + s),
                () => sendScene(s), "scene");
-        const on = el("scn" + s + "_on");
-        const val = el("scn" + s);
-        val.disabled = true;
-        val.placeholder = "MASK";
-        on.addEventListener("change", () => { val.disabled = !on.checked; });
+        setActive("scn" + s, false);
+        addActiveListener("scn" + s, 100);
     }
 
     // Farbtemperatur nur bei Einzel-EVG mit DT8 Tc (erst nach dem Auslesen bekannt)
     if (single && settings_dev && settings_dev.tc) {
-        addRow("Power On Colour", '<input type="number" class="kelvin" id="val_powerOnTc"> K',
-               () => sendLevelColour("powerOn", "val_powerOnTc"));
-        addRow("System Fail Colour", '<input type="number" class="kelvin" id="val_sysFailTc"> K',
-               () => sendLevelColour("sysFail", "val_sysFailTc"));
+        for (const [key, id, label] of [["powerOn", "val_powerOnTc", "Power On Colour"],
+                                        ["sysFail", "val_sysFailTc", "System Fail Colour"]]) {
+            addRow(label, activeBox(id) + '<input type="number" class="kelvin" id="' + id + '"> K',
+                   () => sendLevelColour(key, id));
+            addActiveListener(id);
+        }
         for (const l of TC_LIMITS)
             addRow(l.label, '<input type="number" class="kelvin" id="val_' + l.key + '"> K', () => sendTcLimit(l));
     }
@@ -205,11 +261,17 @@ function renderTable() {
 class EmptyValueError extends Error {}
 
 function readPercent(id, name) {
-    const v = el(id).value.trim();
+    const input = el(id);
+    if (!checkPercent(input)) throw new Error(name + ": " + PCT_HINT);
+    const v = input.value.trim();
     if (v === "") throw new EmptyValueError(name + ": kein Wert eingetragen");
-    const p = Number(v);
-    if (!(p >= 0 && p <= 100)) throw new Error(name + ": Wert muss zwischen 0 und 100 liegen");
-    return p;
+    return Number(v);
+}
+
+// Arc-Wert eines Levels, MASK (0xFF) wenn "aktiv" nicht gesetzt ist
+function readLevelArc(p, name) {
+    if (p.mask && !el("val_" + p.key + "_on").checked) return MASK;
+    return percentToArc(readPercent("val_" + p.key, name));
 }
 
 function readKelvin(id, name) {
@@ -227,15 +289,16 @@ function setPercent(id, arc) {
     } else {
         input.value = arcToPercent(arc);
     }
+    checkPercent(input);
 }
 
 // ── Senden ────────────────────────────────────────────────────────────────
 
 async function sendLevel(p) {
-    const arc = percentToArc(readPercent("val_" + p.key, p.label));
+    const arc = readLevelArc(p, p.label);
     await SDALI.dtr0(arc);
     await SDALI.config(p.set);
-    settings_log(p.label + " gesendet (Arc " + arc + ").");
+    settings_log(p.label + " gesendet (" + (arc === MASK ? "MASK" : "Arc " + arc) + ").");
 }
 
 async function sendScene(s) {
@@ -258,12 +321,12 @@ async function sendGroups() {
 // DT8 speichert die temporäre Farbe zusammen mit SET POWER ON / SYSTEM FAILURE LEVEL
 async function sendLevelColour(key, inputId) {
     const p = LEVELS.find(l => l.key === key);
-    const k = readKelvin(inputId, p.label + " Colour");
-    const arc = percentToArc(readPercent("val_" + key, p.label + " (wird mitgesendet)"));
+    const k = el(inputId + "_on").checked ? readKelvin(inputId, p.label + " Colour") : null; // null = MASK
+    const arc = readLevelArc(p, p.label + " (wird mitgesendet)");
     await setTempTc(k);
     await SDALI.dtr0(arc);
     await SDALI.config(p.set);
-    settings_log(p.label + " mit " + k + " K gesendet.");
+    settings_log(p.label + " mit " + (k === null ? "MASK" : k + " K") + " gesendet.");
 }
 
 async function sendTcLimit(l) {
@@ -373,8 +436,16 @@ async function readAll() {
     for (let g = 0; g < 16; g++) el("grp" + g).checked = (groups >> g) & 1;
 
     settings_log("Lese Parameter...");
-    for (const p of LEVELS)
-        setPercent("val_" + p.key, await SDALI.query(p.query));
+    for (const p of LEVELS) {
+        const arc = await SDALI.query(p.query);
+        if (p.mask) {
+            setLevelActive(p.key, arc !== MASK);
+            if (arc !== MASK) el("val_" + p.key).value = arc === null ? "" : arcToPercent(arc);
+            checkPercent(el("val_" + p.key));
+        } else {
+            setPercent("val_" + p.key, arc);
+        }
+    }
 
     const fade = await SDALI.query(CMD.QUERY_FADE);
     if (fade !== null) {
@@ -386,9 +457,8 @@ async function readAll() {
     for (let s = 0; s < 16; s++) {
         const arc = await SDALI.query(CMD.QUERY_SCENE + s);
         const on = arc !== null && arc !== 0xFF;
-        el("scn" + s + "_on").checked = on;
-        el("scn" + s).disabled = !on;
-        setPercent("scn" + s, on ? arc : null);
+        setActive("scn" + s, on);
+        if (on) setPercent("scn" + s, arc);
     }
 
     if (dev.tc) {
@@ -400,9 +470,9 @@ async function readAll() {
         // Nach QUERY POWER ON / SYSTEM FAILURE LEVEL enthält "report colour" die zugehörige Farbe
         for (const [key, input] of [["powerOn", "val_powerOnTc"], ["sysFail", "val_sysFailTc"]]) {
             await SDALI.query(LEVELS.find(l => l.key === key).query);
-            const m = await queryColourValue(COLOUR_REPORT_TC);
-            el(input).value = m ? mirekToKelvin(m) : "";
-            if (!m) el(input).placeholder = "MASK";
+            const m = await queryColourValue(COLOUR_REPORT_TC); // null = MASK (oder keine Antwort)
+            setActive(input, !!m);
+            if (m) el(input).value = mirekToKelvin(m);
         }
     }
 
@@ -459,6 +529,22 @@ function settings_init() {
 
     for (const id of ["targetType", "targetGroup", "targetAddr"])
         el(id).addEventListener("change", settings_targetChanged);
+
+    // Prozentfeld unter "Steuern" kommt aus dem HTML: gleiche Prüfung und Hinweis wie in der Tabelle
+    const ctrl = el("ctrlPercent");
+    ctrl.classList.add("pct");
+    ctrl.step = "any";
+    const hint = document.createElement("span");
+    hint.className = "pctHint";
+    hint.id = "ctrlPercent_hint";
+    hint.hidden = true;
+    hint.textContent = PCT_HINT;
+    ctrl.parentNode.appendChild(hint);
+
+    // Live-Prüfung aller %-Felder (auch der bei renderTable neu erzeugten)
+    document.querySelector(".dali-settings").addEventListener("input", e => {
+        if (e.target.matches("input.pct")) checkPercent(e.target);
+    });
 
     el("readButton").addEventListener("click", settings_run(readAll));
     el("writeButton").addEventListener("click", settings_run(writeAll));

@@ -130,13 +130,33 @@
     margin-right: 8px;
 }
 
-.dali-settings .groups {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 10px;
+/* Ungültiger Prozentwert */
+.dali-settings input.invalid {
+    border: 1px solid #d32f2f;
+    outline-color: #d32f2f;
 }
-.dali-settings .groups label {
+.dali-settings .pctHint {
+    color: #d32f2f;
+    font-size: 12px;
+    margin-left: 8px;
+}
+.dali-settings .pctHint[hidden] {
+    display: none;
+}
+
+.dali-settings #settingsTable table.groups {
+    border-collapse: collapse;
+}
+.dali-settings #settingsTable table.groups,
+.dali-settings #settingsTable table.groups td {
+    border: none;
+}
+.dali-settings #settingsTable table.groups td {
+    padding: 2px 10px 2px 0;
     white-space: nowrap;
+}
+.dali-settings #settingsTable table.groups tr:hover {
+    background-color: transparent;
 }
 
 .dali-settings td.actions {
