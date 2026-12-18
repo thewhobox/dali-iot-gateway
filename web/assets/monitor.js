@@ -618,5 +618,5 @@ function filterLogs() {
     }
 }
 
-if (window.location.pathname == "/dali")
+if (window.location.pathname == "/dali-mon")
     index_connectWebSocket();
