@@ -612,5 +612,6 @@ function settings_init() {
     address_connectWebSocket(); // inkl. Linienauswahl aus der info-Nachricht
 }
 
+// Nach DOMContentLoaded, damit base.js (window.OpenKNX) sicher geladen ist
 if (window.location.pathname == "/dali-settings")
-    settings_init();
+    document.addEventListener("DOMContentLoaded", settings_init);

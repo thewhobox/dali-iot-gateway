@@ -1,38 +1,25 @@
-// is already defined in index.js
-// let socket;
-// let reconnectAttempts = 0;
-
 // ── Websocket ───────────────────────────────────────────────────────────
+// Kein eigener Socket: die Nachrichten laufen als Key "dali" über den gemeinsamen
+// Socket der Oberfläche (window.OpenKNX aus base.js). Dessen Ping/Pong erkennt einen
+// Verbindungsverlust nach ~3 s und verbindet selbst neu.
 
 // Es läuft immer nur ein Befehl gleichzeitig. Die Gateway-Antworten tragen keine
 // Referenz, daher wird strikt nacheinander gesendet und auf die Antwort gewartet.
 let address_pending = null;
 
 function address_connectWebSocket() {
-    socket = new WebSocket("ws://" + window.location.hostname + "/");
+    // Verbindungsstatus zeigt die Navigation (base.js)
+    OpenKNX.onState(function(state) {
+        const open = state === "open";
+        if (!open && address_pending) address_pending.reject(new Error("Verbindung getrennt"));
+        // Der Socket ist evtl. schon vor diesem Skript offen -- Info daher selbst anfordern
+        if (open) OpenKNX.send("dali", JSON.stringify({ type: "info" }));
+    });
 
-    socket.onopen = function() {
-        document.getElementById("status").textContent = "Verbunden";
-        reconnectAttempts = 0;
-    };
-
-    socket.onerror = function(error) {
-        console.error("WebSocket Fehler:", error);
-        document.getElementById("status").textContent = "Fehler";
-    };
-
-    socket.onclose = function() {
-        document.getElementById("status").textContent = "Getrennt - Wiederverbindung...";
-        if (address_pending) address_pending.reject(new Error("Verbindung getrennt"));
-        let timeout = Math.min(5000 * Math.pow(2, reconnectAttempts), 60000);
-        setTimeout(address_connectWebSocket, timeout);
-        reconnectAttempts++;
-    };
-
-    socket.onmessage = function(event) {
+    OpenKNX.on("dali", function(data) {
         let msg;
         try {
-            msg = JSON.parse(event.data);
+            msg = JSON.parse(data);
         } catch (error) {
             console.error("Fehler bei Nachricht:", error);
             return;
@@ -55,7 +42,7 @@ function address_connectWebSocket() {
             // 0 = keine Antwort, 8 = Antwort, 63 = Framing Error (mehrere Antworten)
             p.resolve({ result: msg.data.result, value: msg.data.daliData });
         }
-    };
+    });
 }
 
 // Info-Nachricht des Gateways auswerten: Linienauswahl nur bei mehr als einer Linie
@@ -75,7 +62,7 @@ function address_applyInfo(info) {
 
 function address_send(a, b, { twice = false, answer = false } = {}) {
     return new Promise((resolve, reject) => {
-        if (!socket || socket.readyState !== WebSocket.OPEN) {
+        if (!OpenKNX.connected) {
             reject(new Error("Nicht verbunden"));
             return;
         }
@@ -91,7 +78,7 @@ function address_send(a, b, { twice = false, answer = false } = {}) {
             resolve: v => done(resolve, v),
             reject: e => done(reject, e)
         };
-        socket.send(JSON.stringify({
+        OpenKNX.send("dali", JSON.stringify({
             type: "daliFrame",
             data: {
                 line: address_line,
@@ -631,5 +618,7 @@ function address_init() {
     address_connectWebSocket();
 }
 
+// Erst nach DOMContentLoaded: dann sind alle defer-Skripte gelaufen, auch base.js
+// (window.OpenKNX) -- unabhängig davon, in welcher Reihenfolge sie registriert sind.
 if (window.location.pathname == "/dali-addr")
-    address_init();
+    document.addEventListener("DOMContentLoaded", address_init);

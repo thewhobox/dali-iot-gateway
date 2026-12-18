@@ -14,6 +14,9 @@ static esp_err_t web_handler(httpd_req_t *req);
 // static esp_err_t ws_handler(httpd_req_t *req);
 // static esp_err_t page_handler(const char *uri, httpd_req_t *req, void *arg);
 
+// WebSocket für externe Software -- Pfad darf sich nicht ändern.
+static const std::string DALI_WS_URI = "/";
+
 void IotGateway::handleIndex(OpenKNX::Network::WebRequest& req, OpenKNX::Network::WebResponse& res)
 {
     std::string html;
@@ -21,7 +24,6 @@ void IotGateway::handleIndex(OpenKNX::Network::WebRequest& req, OpenKNX::Network
 
     html += "<div class='container dali-index'>"
     "<h1>Dali Bus Monitor</h1>"
-    "<div class=\"status\" id=\"status\">Verbindung wird hergestellt...</div>"
     "<input type=\"text\" id=\"search\" placeholder=\"Suchen...\" onkeyup=\"filterLogs()\">"
     "<button id=\"clearButton\" onclick=\"clearLogs()\">Clear Logs</button>"
     "<table id=\"logTable\">"
@@ -53,7 +55,6 @@ void IotGateway::handleAddress(OpenKNX::Network::WebRequest& req, OpenKNX::Netwo
 
     html += "<div class='container dali-address'>"
     "<h1>Dali Bus Addressierung</h1>"
-    "<div class=\"status\" id=\"status\">Verbindung wird hergestellt...</div>"
     "<div class=\"scanLayout\">"
     "<fieldset id=\"scanOptions\">"
         "<legend>EVG-Suche</legend>"
@@ -97,7 +98,6 @@ void IotGateway::handleSettings(OpenKNX::Network::WebRequest& req, OpenKNX::Netw
 
     html += "<div class='container dali-settings'>"
     "<h1>Dali Einstellungen</h1>"
-    "<div class=\"status\" id=\"status\">Verbindung wird hergestellt...</div>"
     "<div class=\"settingsLayout\">"
     "<div class=\"settingsSide\">"
     "<fieldset id=\"settingsTarget\">"
@@ -154,7 +154,6 @@ void IotGateway::handleMemory(OpenKNX::Network::WebRequest& req, OpenKNX::Networ
 
     html += "<div class='container dali-memory'>"
     "<h1>Dali Memory Bank</h1>"
-    "<div class=\"status\" id=\"status\">Verbindung wird hergestellt...</div>"
     "<div class=\"memoryLayout\">"
     "<div class=\"memorySide\">"
     "<fieldset id=\"memoryDevice\">"
@@ -245,7 +244,13 @@ void IotGateway::setup()
     openknxNetwork.webserver.addJavaScript("/dali-memory.js");
     openknxNetwork.webserver.addRoute(OpenKNX::Network::WEB_GET, "/dali-memory.js", OpenKNX::Network::Webserver::Asset(WebAssets::memory_js_mime, WebAssets::memory_js_gz, sizeof(WebAssets::memory_js_gz)));
 
-    openknxNetwork.webserver.addSocket("/",
+    // Zwei Wege, gleiches JSON-Protokoll:
+    //  - "/" für externe Software, unverändert.
+    //  - Der gemeinsame UI-Socket der Oberfläche (Key "dali") für die eigenen Seiten.
+    //    Dessen Ping/Pong in base.js erkennt einen Verbindungsverlust nach ~3 s, und es
+    //    braucht keinen zweiten Socket pro Tab. Die Info-Nachricht fordern die Seiten
+    //    dort selbst an ({"type":"info"}): der Socket ist offen, bevor deren Skripte lauschen.
+    openknxNetwork.webserver.addSocket(DALI_WS_URI,
         [this](int clientId, OpenKNX::Network::WebSocketFrame* f) {
             printf("Received websocket message from client %d: %.*s\n", clientId, f->length, f->data);
             handleData(clientId, f);
@@ -258,6 +263,13 @@ void IotGateway::setup()
             }
         }
     );
+
+    openknxNetwork.webserver.ui.receiveMessage([this](const char* key, const char* data, size_t len) {
+        if (strcmp(key, "dali") != 0 || len == 0) return;
+        printf("Received dali message: %.*s\n", (int)len, data);
+        OpenKNX::Network::WebSocketFrame f{(uint8_t*)data, (int)len, false};
+        handleData(-1, &f);
+    });
 
     // openknxNetwork.webserver.addHandler(ws);
     // WebserverPage _page = {
@@ -526,6 +538,12 @@ void IotGateway::handleData(int clientId, OpenKNX::Network::WebSocketFrame* f)
     //     "numberOfBits":16},
     // "type":"daliFrame"}
 
+    if (doc["type"] == "info")
+    {
+        generateInfoMessage();
+        return;
+    }
+
     if (doc["type"] != "daliFrame")
         return; // we only handle dali frames
 
@@ -602,6 +620,15 @@ void IotGateway::receivedMonitor(uint8_t line, Dali::Frame frame)
         if(found)
             sendResponse(line, 0);
     }
+
+    // Der UI-Socket ist auf jeder Seite offen. Ohne Client kein JSON bauen, und bei
+    // voller Sendequeue lieber ein Monitor-Frame verwerfen als einen Client abhängen
+    // (wie der KNX-Gruppenmonitor). Antworten oben sind davon nicht betroffen.
+    auto& webserver = openknxNetwork.webserver;
+    if (!webserver.ui.hasClients() && !webserver.hasClients(DALI_WS_URI))
+        return;
+    if (webserver.txFree() < webserver.txCapacity() / 4)
+        return;
 
     JsonDocument doc;
     doc["type"] = "daliMonitor";
@@ -686,7 +713,12 @@ void IotGateway::sendAnswer(uint8_t line, uint8_t status, uint8_t answer)
 void IotGateway::sendRawWebsocket(const char *data)
 {
     printf("Sending websocket message: %s\n", data);
-    openknxNetwork.webserver.sendWebsocketMessage("/", data);
+    // An beide Wege: externe Software auf "/" und die eigenen Seiten auf dem UI-Socket.
+    // Beide Aufrufe reihen nur ein; ohne Client auf dem jeweiligen Weg passiert nichts.
+    auto& webserver = openknxNetwork.webserver;
+    if (webserver.hasClients(DALI_WS_URI))
+        webserver.sendWebsocketMessage(DALI_WS_URI, data);
+    webserver.ui.sendMessage("dali", data);
     // struct async_resp_arg *resp_arg = (struct async_resp_arg *)malloc(sizeof(struct async_resp_arg));
 
     // // Avoid NULL deref crash if heap is exhausted.

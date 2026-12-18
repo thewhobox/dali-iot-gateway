@@ -1,8 +1,3 @@
-.dali-memory .status {
-    margin-bottom: 15px;
-    font-weight: bold;
-}
-
 /* Gerät/Bank links, Speichertabelle rechts; auf schmalen Bildschirmen untereinander */
 .dali-memory .memoryLayout {
     display: flex;

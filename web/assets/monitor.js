@@ -1,8 +1,6 @@
-let socket;
 let offsetTimestamp = Date.now() / 1000;
 let lastTimestamp = null;
 let lastExtended = -1;
-let reconnectAttempts = 0;
 const maxLogEntries = 500;
 
 // Command definitions
@@ -208,32 +206,17 @@ function arcToPercent(arc)
     return perc;
 }
 
-function index_connectWebSocket() {
-    socket = new WebSocket("ws://" + window.location.hostname + "/");
+// Läuft über den gemeinsamen Socket der Oberfläche (Key "dali", siehe address.js).
+function monitor_init() {
+    // Verbindungsstatus zeigt die Navigation (base.js). Hier nur die Info-Nachricht
+    // anfordern -- mit ihr kommt die Zeitbasis für die Zeitstempel.
+    OpenKNX.onState(function(state) {
+        if (state === "open") OpenKNX.send("dali", JSON.stringify({ type: "info" }));
+    });
 
-    socket.onopen = function() {
-        console.log("WebSocket verbunden");
-        document.getElementById("status").textContent = "Verbunden";
-        reconnectAttempts = 0;
-    };
-
-    socket.onerror = function(error) {
-        console.error("WebSocket Fehler:", error);
-        document.getElementById("status").textContent = "Fehler";
-    };
-
-    socket.onclose = function() {
-        console.log("Verbindung verloren, versuche erneut...");
-        document.getElementById("status").textContent = "Getrennt - Wiederverbindung...";
-        let timeout = Math.min(5000 * Math.pow(2, reconnectAttempts), 60000);
-        setTimeout(index_connectWebSocket, timeout);
-        reconnectAttempts++;
-    };
-
-    socket.onmessage = function(event) {
+    OpenKNX.on("dali", function(data) {
         try {
-            console.log(event.data);
-            let logEntry = JSON.parse(event.data);
+            let logEntry = JSON.parse(data);
             if (logEntry.type === "daliMonitor" && logEntry.data) {
                 addLogEntry(logEntry);
             }
@@ -243,7 +226,7 @@ function index_connectWebSocket() {
         } catch (error) {
             console.error("Fehler bei Nachricht:", error);
         }
-    };
+    });
 }
 
 function addTestData()
@@ -618,5 +601,6 @@ function filterLogs() {
     }
 }
 
+// Nach DOMContentLoaded, damit base.js (window.OpenKNX) sicher geladen ist
 if (window.location.pathname == "/dali-mon")
-    index_connectWebSocket();
+    document.addEventListener("DOMContentLoaded", monitor_init);

@@ -41,10 +41,6 @@
     width: 100%;
     max-width: 400px;
 }
-.dali-index .status {
-    margin-bottom: 15px;
-    font-weight: bold;
-}
 .dali-index #clearButton {
     padding: 10px;
     background-color: #f44336;
