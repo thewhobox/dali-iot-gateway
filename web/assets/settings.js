@@ -52,9 +52,24 @@ const CMD = {
 
 // DT8 (Farbe), nach ENABLE DEVICE TYPE 8
 const DT8 = {
-    ACTIVATE: 0xE2, SET_TEMP_TC: 0xE7, SET_TEMP_RGB: 0xEB,
+    SET_TEMP_X: 0xE0, SET_TEMP_Y: 0xE1, ACTIVATE: 0xE2, SET_TEMP_TC: 0xE7, SET_TEMP_RGB: 0xEB,
     STORE_TC_LIMIT: 0xF2, QUERY_FEATURES: 0xF9, QUERY_COLOUR_VALUE: 0xFA
 };
+
+// Antwort von QUERY COLOUR TYPE FEATURES auswerten
+function parseColourFeatures(f) {
+    return {
+        xy:  (f & 0x01) !== 0,
+        tc:  (f & 0x02) !== 0,
+        rgb: ((f >> 5) & 0x07) >= 3 // mindestens 3 RGBWAF-Kanäle
+    };
+}
+
+async function queryColourFeatures() {
+    await SDALI.enableDT(8);
+    const f = await SDALI.query(DT8.QUERY_FEATURES);
+    return f === null ? null : parseColourFeatures(f);
+}
 
 // Selektoren für QUERY COLOUR VALUE (DTR0) bzw. STORE COLOUR TEMPERATURE LIMIT (DTR2)
 // HINWEIS: aus dem Gedächtnis nach IEC 62386-209, bitte gegen die Norm prüfen.
@@ -101,6 +116,23 @@ function percentToArc(p) {
 }
 
 const mirekToKelvin = m => Math.round(1000000 / m);
+
+// sRGB (0..255) -> CIE xy als 16-Bit-Werte (0..65534, 0xFFFF wäre MASK),
+// wie ColorHelper::rgbToXY in OFM-Dali. Schwarz hat keine Farbort: null.
+function rgbToXY(r8, g8, b8) {
+    const lin = v => { v /= 255; return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92; };
+    const r = lin(r8), g = lin(g8), b = lin(b8);
+    const X = r * 0.4124 + g * 0.3576 + b * 0.1805;
+    const Y = r * 0.2126 + g * 0.7152 + b * 0.0722;
+    const Z = r * 0.0193 + g * 0.1192 + b * 0.9505;
+    const sum = X + Y + Z;
+    if (sum <= 0) return null;
+    const to16 = c => Math.max(0, Math.min(65534, Math.round(c * 65534)));
+    return { x: to16(X / sum), y: to16(Y / sum) };
+}
+
+// DT8 RGB-Dimlevel: 255 ist MASK (Kanal bleibt unverändert), daher auf 254 begrenzen
+const rgbLevel = v => Math.min(254, v);
 
 // Fade Time: 0 = keine, sonst 0,5 * sqrt(2^n) s; Fade Rate: 506 / sqrt(2^n) Schritte/s
 const fadeTimeLabel = n => n === 0 ? "0 (kein Fade)" : (0.5 * Math.sqrt(Math.pow(2, n))).toFixed(1) + " s";
@@ -252,7 +284,8 @@ function renderTable() {
     }
 
     el("ctrlTcRow").hidden = !(single && settings_dev && settings_dev.tc);
-    el("ctrlRgbRow").hidden = !(single && settings_dev && settings_dev.rgb);
+    // Farbe per Color-Picker: gesendet wird per XY oder RGB, je nach EVG
+    el("ctrlRgbRow").hidden = !(single && settings_dev && (settings_dev.xy || settings_dev.rgb));
 }
 
 // ── Werte lesen aus den Eingaben ──────────────────────────────────────────
@@ -356,17 +389,45 @@ async function sendControl(what) {
             await setTempTc(readKelvin("ctrlTc", "Farbtemperatur"));
             await dt8Command(DT8.ACTIVATE);
             break;
-        case "rgb": {
-            const hex = el("ctrlRgb").value; // #rrggbb
-            await SDALI.dtr0(parseInt(hex.substr(1, 2), 16));
-            await SDALI.dtr1(parseInt(hex.substr(3, 2), 16));
-            await SDALI.dtr2(parseInt(hex.substr(5, 2), 16));
-            await dt8Command(DT8.SET_TEMP_RGB);
-            await dt8Command(DT8.ACTIVATE);
-            break;
-        }
+        case "rgb":
+            await sendRgb(el("ctrlRgb").value);
+            return; // sendRgb loggt selbst
     }
     settings_log("Gesendet.");
+}
+
+// Farbe aus dem Color-Picker (#rrggbb) senden. Vorher die Fähigkeiten des EVGs abfragen:
+// XY bevorzugt, sonst RGBWAF.
+async function sendRgb(hex) {
+    const r = parseInt(hex.substr(1, 2), 16);
+    const g = parseInt(hex.substr(3, 2), 16);
+    const b = parseInt(hex.substr(5, 2), 16);
+
+    const f = await queryColourFeatures();
+    if (f === null) throw new Error("EVG antwortet nicht auf QUERY COLOUR TYPE FEATURES");
+
+    if (f.xy) {
+        const xy = rgbToXY(r, g, b);
+        if (xy === null) throw new Error("Schwarz hat keinen Farbort und kann per XY nicht gesendet werden");
+        await SDALI.dtr0(xy.x & 0xFF);
+        await SDALI.dtr1((xy.x >> 8) & 0xFF);
+        await dt8Command(DT8.SET_TEMP_X);
+        await SDALI.dtr0(xy.y & 0xFF);
+        await SDALI.dtr1((xy.y >> 8) & 0xFF);
+        await dt8Command(DT8.SET_TEMP_Y);
+        await dt8Command(DT8.ACTIVATE);
+        settings_log("Farbe per XY gesendet (x=" + (xy.x / 65534).toFixed(4) + ", y=" + (xy.y / 65534).toFixed(4) + ").");
+    } else if (f.rgb) {
+        const [lr, lg, lb] = [rgbLevel(r), rgbLevel(g), rgbLevel(b)];
+        await SDALI.dtr0(lr);
+        await SDALI.dtr1(lg);
+        await SDALI.dtr2(lb);
+        await dt8Command(DT8.SET_TEMP_RGB);
+        await dt8Command(DT8.ACTIVATE);
+        settings_log("Farbe per RGB gesendet (" + lr + "/" + lg + "/" + lb + ").");
+    } else {
+        throw new Error("EVG unterstützt weder XY noch RGB");
+    }
 }
 
 // ── Schreiben (alle Zeilen der Tabelle) ───────────────────────────────────
@@ -414,15 +475,11 @@ async function readDeviceTypes() {
 async function readAll() {
     settings_log("Lese Gerätetyp...");
     const types = await readDeviceTypes();
-    const dev = { types, tc: false, rgb: false };
+    let dev = { types, xy: false, tc: false, rgb: false };
 
     if (types.includes(8)) {
-        await SDALI.enableDT(8);
-        const f = await SDALI.query(DT8.QUERY_FEATURES);
-        if (f !== null) {
-            dev.tc = (f & 0x02) !== 0;
-            dev.rgb = ((f >> 5) & 0x07) >= 3;
-        }
+        const f = await queryColourFeatures();
+        if (f !== null) dev = { types, ...f };
     }
 
     // Tabelle passend zum Gerätetyp neu aufbauen, dann füllen
@@ -479,7 +536,7 @@ async function readAll() {
     const typeNames = { 0: "Leuchtstofflampe", 6: "LED", 7: "Schalter", 8: "Farbe" };
     const typeText = types.map(t => t + (typeNames[t] ? " (" + typeNames[t] + ")" : "")).join(", ");
     settings_log("Gelesen. Gerätetyp: " + typeText +
-                 (dev.tc ? ", Tunable White" : "") + (dev.rgb ? ", RGB" : ""));
+                 (dev.xy ? ", XY" : "") + (dev.tc ? ", Tunable White" : "") + (dev.rgb ? ", RGB" : ""));
 }
 
 // ── Allgemein ─────────────────────────────────────────────────────────────
